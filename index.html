@@ -1,1 +1,172 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YourChoice | Find What You Love</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f8f7f4;color:#20201e}
+header{padding:20px 6%;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #eee;position:sticky;top:0;z-index:5}
+.logo{font-size:25px;font-weight:800;letter-spacing:-1px}
+.logo span{color:#b18a54}
+nav{display:flex;gap:22px}
+nav a{text-decoration:none;color:#444;font-size:14px}
+.hero{padding:65px 7%;background:#eae6de;display:flex;align-items:center;justify-content:space-between;gap:30px;min-height:300px}
+.hero h1{font-size:clamp(38px,6vw,65px);line-height:1.05;max-width:500px;letter-spacing:-2px}
+.hero p{margin:18px 0;color:#625f59;line-height:1.7}
+.hero img{width:42%;max-width:430px;height:230px;object-fit:cover;border-radius:8px}
+.btn{display:inline-block;background:#222;color:white;padding:13px 23px;border:0;border-radius:3px;text-decoration:none;cursor:pointer;font-size:14px}
+main{padding:45px 6%}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:24px}
+.section-head h2{font-size:27px}
+.search{padding:12px 15px;border:1px solid #ddd;border-radius:4px;width:230px;max-width:48%;background:white}
+.categories{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:28px}
+.cat{padding:10px 18px;border:1px solid #ddd;background:white;border-radius:30px;cursor:pointer}
+.cat.active,.cat:hover{background:#222;color:white;border-color:#222}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.card{background:#fff;border:1px solid #eee;border-radius:6px;overflow:hidden;transition:.2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 10px 25px #00000010}
+.card img{width:100%;height:220px;object-fit:cover;background:#eee}
+.info{padding:17px}
+.tag{font-size:11px;color:#a17b48;text-transform:uppercase;letter-spacing:1px}
+.info h3{margin:9px 0;font-size:18px}
+.price{font-weight:bold;font-size:17px;margin:10px 0 15px}
+.details{width:100%;padding:11px;background:#242424;color:#fff;border:0;border-radius:3px;cursor:pointer}
+footer{background:#20201e;color:white;text-align:center;padding:30px 15px;margin-top:40px}
+footer p{color:#bbb;margin-top:8px;font-size:13px}
+.empty{text-align:center;grid-column:1/-1;padding:40px;color:#777}
+dialog{border:0;border-radius:8px;padding:25px;width:min(90%,420px);margin:auto;box-shadow:0 10px 50px #0005}
+dialog::backdrop{background:#0008}
+dialog img{width:100%;height:200px;object-fit:cover;margin-bottom:15px}
+dialog h2{margin:10px 0}
+.close{float:right;border:0;background:none;font-size:22px;cursor:pointer}
+@media(max-width:700px){
+nav{gap:10px}nav a{font-size:12px}
+.hero{padding:40px 6%;flex-direction:column;align-items:flex-start}
+.hero img{width:100%;max-width:none;height:190px}
+.grid{grid-template-columns:repeat(2,1fr);gap:12px}
+.card img{height:145px}
+.info{padding:12px}.info h3{font-size:15px}
+.price{font-size:15px}
+main{padding:32px 4%}
+.section-head{align-items:flex-start;flex-direction:column}
+.search{max-width:100%;width:100%}
+}
+@media(max-width:370px){.grid{grid-template-columns:1fr}nav a{font-size:11px}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">Your<span>Choice.</span></div>
+ <nav>
+  <a href="#">Home</a>
+  <a href="#products">Products</a>
+  <a href="#about">About</a>
+ </nav>
+</header>
+
+<section class="hero">
+ <div>
+  <p style="letter-spacing:3px;font-size:12px">WELCOME TO YOURCHOICE</p>
+  <h1>Find What<br>You Love.</h1>
+  <p>Discover quality products, modern essentials<br>and things worth choosing.</p>
+  <a href="#products" class="btn">Explore Collection →</a>
+ </div>
+ <img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800" alt="Premium watch">
+</section>
+
+<main id="products">
+ <div class="section-head">
+  <div>
+   <p class="tag">OUR COLLECTION</p>
+   <h2>Explore Products</h2>
+  </div>
+  <input class="search" id="search" placeholder="Search products...">
+ </div>
+
+ <div class="categories" id="categories">
+  <button class="cat active" data-cat="All">All</button>
+  <button class="cat" data-cat="Watches">Watches</button>
+  <button class="cat" data-cat="Mobiles">Mobiles</button>
+  <button class="cat" data-cat="Electronics">Electronics</button>
+  <button class="cat" data-cat="Accessories">Accessories</button>
+ </div>
+
+ <div class="grid" id="grid"></div>
+</main>
+
+<footer id="about">
+ <div class="logo">Your<span>Choice.</span></div>
+ <p>Find What You Love. Choose What Matters.</p>
+ <p>© 2026 YourChoice. All rights reserved.</p>
+</footer>
+
+<dialog id="productDialog">
+ <button class="close" onclick="productDialog.close()">×</button>
+ <img id="detailImg" src="" alt="Product">
+ <p class="tag" id="detailCat"></p>
+ <h2 id="detailName"></h2>
+ <p id="detailDesc"></p>
+ <h3 id="detailPrice" style="margin:15px 0"></h3>
+ <button class="btn" onclick="productDialog.close()">Close</button>
+</dialog>
+
+<script>
+const products=[
+ {name:"Classic Luxury Watch",cat:"Watches",price:"Rs. 4,500",desc:"A timeless design for everyday elegance.",img:"https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600"},
+ {name:"Modern Wrist Watch",cat:"Watches",price:"Rs. 3,200",desc:"A clean and modern everyday timepiece.",img:"https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=600"},
+ {name:"Smart Watch",cat:"Electronics",price:"Rs. 5,999",desc:"A smart companion for your daily routine.",img:"https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=600"},
+ {name:"Wireless Headphones",cat:"Electronics",price:"Rs. 3,500",desc:"Enjoy your favorite music in style.",img:"https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600"},
+ {name:"Premium Smartphone",cat:"Mobiles",price:"Rs. 45,000",desc:"A modern smartphone for everyday use.",img:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600"},
+ {name:"Wireless Earbuds",cat:"Accessories",price:"Rs. 2,800",desc:"Compact wireless audio for life on the move.",img:"https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=600"}
+];
+
+let selected="All";
+const grid=document.getElementById("grid");
+const search=document.getElementById("search");
+
+function render(){
+ const term=search.value.toLowerCase();
+ const list=products.filter(p=>
+  (selected==="All"||p.cat===selected)&&
+  (p.name.toLowerCase().includes(term)||p.cat.toLowerCase().includes(term))
+ );
+ grid.innerHTML=list.length?list.map((p,i)=>`
+  <article class="card">
+   <img src="${p.img}" alt="${p.name}" loading="lazy">
+   <div class="info">
+    <p class="tag">${p.cat}</p>
+    <h3>${p.name}</h3>
+    <p class="price">${p.price}</p>
+    <button class="details" onclick="showProduct(${products.indexOf(p)})">View Details</button>
+   </div>
+  </article>`).join(""):'<p class="empty">No products found.</p>';
+}
+
+function showProduct(i){
+ const p=products[i];
+ document.getElementById("detailImg").src=p.img;
+ document.getElementById("detailCat").textContent=p.cat;
+ document.getElementById("detailName").textContent=p.name;
+ document.getElementById("detailDesc").textContent=p.desc;
+ document.getElementById("detailPrice").textContent=p.price;
+ document.getElementById("productDialog").showModal();
+}
+
+document.querySelectorAll(".cat").forEach(btn=>{
+ btn.addEventListener("click",()=>{
+  document.querySelector(".cat.active").classList.remove("active");
+  btn.classList.add("active");
+  selected=btn.dataset.cat;
+  render();
+ });
+});
+search.addEventListener("input",render);
+render();
+</script>
+</body>
+   </html>
+   
