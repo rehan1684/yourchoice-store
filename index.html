@@ -518,7 +518,6 @@ function showProduct(i){
  };
  document.getElementById("productDialog").showModal();
 }
-
 async function loadProducts(){
  grid.innerHTML='<p class="status">Loading products...</p>';
  heroSlider.innerHTML='<div class="hero-empty">Loading your products...</div>';
@@ -543,7 +542,7 @@ async function loadProducts(){
 
  }catch(error){
   console.error("Loading error:",error);
-  grid.innerHTML='<p class="empty">Something went wrong while loading products.</p>';
+  grid.innerHTML='<p class="empty">Something went wrong: '+escapeHTML(error.message)+'</p>';
   heroSlider.innerHTML='<div class="hero-empty">Please refresh the page.</div>';
  }
 }
@@ -556,4 +555,3 @@ loadProducts();
 </script>
 </body>
 </html>
-
