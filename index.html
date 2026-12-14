@@ -523,11 +523,37 @@ async function loadProducts(){
  grid.innerHTML='<p class="status">Loading products...</p>';
  heroSlider.innerHTML='<div class="hero-empty">Loading your products...</div>';
 
- const {data,error}=await db.from("products")
-  .select("id,name,category,price,description,image_url,is_active")
-  .eq("is_active",true)
-  .order("id",{ascending:false});
+ try{
+  const {data,error}=await db.from("products")
+   .select("id,name,category,price,description,image_url,is_active")
+   .eq("is_active",true)
+   .order("created_at",{ascending:false});
 
- if(error){
-  grid.innerHTML='<p class="empty">Unable to load products. Please try again later.</p>';
-  heroSlider.innerHTML='<div class="hero-empty">Prod
+  if(error){
+   console.error("Products error:",error);
+   grid.innerHTML='<p class="empty">Unable to load products: '+escapeHTML(error.message)+'</p>';
+   heroSlider.innerHTML='<div class="hero-empty">Products could not be loaded.</div>';
+   return;
+  }
+
+  products=data||[];
+  makeCategories();
+  render();
+  renderHeroSlider();
+
+ }catch(error){
+  console.error("Loading error:",error);
+  grid.innerHTML='<p class="empty">Something went wrong while loading products.</p>';
+  heroSlider.innerHTML='<div class="hero-empty">Please refresh the page.</div>';
+ }
+}
+
+search.addEventListener("input",render);
+
+loadCart();
+loadProducts();
+
+</script>
+</body>
+</html>
+
