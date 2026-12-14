@@ -390,7 +390,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
   items:orderItems,
   total,
   status:"Pending"
- }).select("id").single();
+ });
 
  button.disabled=false;
  button.textContent="Place Order";
@@ -406,8 +406,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
  document.getElementById("checkoutForm").reset();
  closeDialog("checkoutDialog");
 
- alert("Your order has been placed successfully! Order ID: "+data.id);
-});
+ alert("Your order has been placed successfully!");
 
 function renderHeroSlider(){
  if(heroTimer){
