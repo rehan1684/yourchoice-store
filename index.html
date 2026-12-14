@@ -67,7 +67,7 @@ dialog h2{margin:12px 0}
 .secondary{background:#eee;color:#222}
 .cart-item{display:flex;gap:12px;align-items:center;border-bottom:1px solid #eee;padding:13px 0}
 .cart-item img{width:65px;height:65px;object-fit:cover;border-radius:6px;margin:0}
-.cart-info{flex:1}
+.cart-info{flex:1;min-width:0}
 .cart-info h4{margin-bottom:5px}
 .qty{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .qty button{width:28px;height:28px;border:0;background:#eee;border-radius:5px;cursor:pointer}
@@ -76,9 +76,12 @@ dialog h2{margin:12px 0}
 .field-label{display:block;font-size:14px;margin-top:12px}
 .checkout-input{width:100%;padding:12px;border:1px solid #ddd;border-radius:6px;margin-top:6px;font-size:15px}
 .notice{font-size:13px;color:#666;line-height:1.5;margin-top:12px}
-#checkoutMessage{margin-top:12px;color:#176b3a;line-height:1.5}
-#toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,20px);background:#222;color:#fff;padding:14px 22px;border-radius:10px;box-shadow:0 8px 30px #0003;opacity:0;pointer-events:none;transition:.3s;z-index:20;font-size:14px;white-space:nowrap}
+#checkoutMessage{margin-top:12px;color:#176b3a;line-height:1.5;overflow-wrap:anywhere}
+#toast{position:fixed;bottom:25px;left:50%;transform:translate(-50%,20px);background:#222;color:#fff;padding:14px 22px;border-radius:10px;box-shadow:0 8px 30px #0003;opacity:0;pointer-events:none;transition:.3s;z-index:20;font-size:14px;white-space:normal;text-align:center;max-width:90%}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+.option-label{display:block;font-size:14px;font-weight:bold;margin-top:15px}
+.option-select{width:100%;padding:12px;border:1px solid #ddd;border-radius:7px;margin-top:7px;background:white;font-size:15px}
+.option-note{font-size:12px;color:#777;margin-top:5px}
 @media(max-width:700px){
  nav{gap:9px}nav a{font-size:12px}
  header{padding:14px 4%}.logo{font-size:22px}
@@ -97,7 +100,6 @@ dialog h2{margin:12px 0}
 </style>
 </head>
 <body>
-
 <header>
  <div class="logo">Your<span>Choice.</span></div>
  <nav>
@@ -146,6 +148,8 @@ dialog h2{margin:12px 0}
  <h2 id="detailName"></h2>
  <p id="detailDesc"></p>
  <h3 id="detailPrice" style="margin:15px 0"></h3>
+ <div id="detailOptions"></div>
+ <p class="option-note" id="optionMessage"></p>
  <button class="primary" id="detailAddCart">Add to Cart</button>
  <button class="secondary" onclick="closeDialog('productDialog')">Close</button>
 </dialog>
@@ -179,7 +183,6 @@ dialog h2{margin:12px 0}
   <div id="checkoutMessage"></div>
  </form>
 </dialog>
-
 <div id="toast">Added to Cart ✓</div>
 
 <script>
@@ -193,6 +196,7 @@ let selected="All";
 let heroIndex=0;
 let heroTimer=null;
 let toastTimer=null;
+let currentProduct=null;
 
 const grid=document.getElementById("grid");
 const search=document.getElementById("search");
@@ -204,7 +208,6 @@ function escapeHTML(v){
 }
 function formatPrice(v){return "Rs. "+Number(v||0).toLocaleString("en-PK")}
 function closeDialog(id){document.getElementById(id).close()}
-
 function toast(message){
  const t=document.getElementById("toast");
  t.textContent=message;
@@ -212,7 +215,6 @@ function toast(message){
  clearTimeout(toastTimer);
  toastTimer=setTimeout(()=>t.classList.remove("show"),2200);
 }
-
 function saveCart(){
  try{localStorage.setItem("yourchoice_cart",JSON.stringify(cart))}catch(e){}
  updateCartCount();
@@ -222,7 +224,9 @@ function loadCart(){
   const saved=JSON.parse(localStorage.getItem("yourchoice_cart")||"[]");
   if(Array.isArray(saved)){
    cart=saved.filter(x=>x&&x.id!==undefined).map(x=>({
-    id:x.id,quantity:Math.max(1,Math.min(99,Number(x.quantity)||1))
+    id:x.id,
+    quantity:Math.max(1,Math.min(99,Number(x.quantity)||1)),
+    selected_options:x.selected_options||{}
    }));
   }
  }catch(e){cart=[]}
@@ -231,17 +235,19 @@ function loadCart(){
 function updateCartCount(){
  document.getElementById("cartCount").textContent=cart.reduce((s,x)=>s+x.quantity,0);
 }
-function addToCart(p){
- const found=cart.find(x=>String(x.id)===String(p.id));
+function optionsKey(options){return JSON.stringify(options||{})}
+
+function addToCart(p,chosenOptions={}){
+ const found=cart.find(x=>String(x.id)===String(p.id)&&optionsKey(x.selected_options)===optionsKey(chosenOptions));
  if(found)found.quantity=Math.min(99,found.quantity+1);
- else cart.push({id:p.id,quantity:1});
+ else cart.push({id:p.id,quantity:1,selected_options:chosenOptions});
  saveCart();
  toast("✓ "+p.name+" added to cart");
 }
 function getCartProducts(){
  return cart.map(x=>{
   const p=products.find(y=>String(y.id)===String(x.id));
-  return p?{...p,quantity:x.quantity}:null;
+  return p?{...p,quantity:x.quantity,selected_options:x.selected_options||{}}:null;
  }).filter(Boolean);
 }
 function cartSum(){
@@ -258,32 +264,36 @@ function renderCart(){
   btn.disabled=true;btn.style.opacity=".5";
  }else{
   btn.disabled=false;btn.style.opacity="1";
-  box.innerHTML=items.map(p=>`
-   <div class="cart-item">
-    <img src="${escapeHTML(p.image_url||"https://placehold.co/100x100")}" alt="">
-    <div class="cart-info">
-     <h4>${escapeHTML(p.name)}</h4>
-     <p>${formatPrice(p.price)}</p>
-     <div class="qty">
-      <button onclick="changeQuantity('${escapeHTML(String(p.id))}',-1)">−</button>
-      <span>${p.quantity}</span>
-      <button onclick="changeQuantity('${escapeHTML(String(p.id))}',1)">+</button>
-      <button class="remove" onclick="removeFromCart('${escapeHTML(String(p.id))}')">Remove</button>
+  box.innerHTML=items.map(p=>{
+   const selectedText=Object.entries(p.selected_options||{}).map(([k,v])=>escapeHTML(k)+": "+escapeHTML(v)).join(" | ");
+   return `
+    <div class="cart-item">
+     <img src="${escapeHTML(p.image_url||"https://placehold.co/100x100")}" alt="">
+     <div class="cart-info">
+      <h4>${escapeHTML(p.name)}</h4>
+      <p>${formatPrice(p.price)}</p>
+      ${selectedText?`<p class="option-note">${selectedText}</p>`:""}
+      <div class="qty">
+       <button onclick="changeQuantity('${escapeHTML(String(p.id))}',-1,${JSON.stringify(optionsKey(p.selected_options))})">−</button>
+       <span>${p.quantity}</span>
+       <button onclick="changeQuantity('${escapeHTML(String(p.id))}',1,${JSON.stringify(optionsKey(p.selected_options))})">+</button>
+       <button class="remove" onclick="removeFromCart('${escapeHTML(String(p.id))}',${JSON.stringify(optionsKey(p.selected_options))})">Remove</button>
+      </div>
      </div>
-    </div>
-   </div>`).join("");
+    </div>`;
+  }).join("");
  }
  document.getElementById("cartTotal").textContent=formatPrice(cartSum());
 }
-function changeQuantity(id,n){
- const x=cart.find(p=>String(p.id)===String(id));
+function changeQuantity(id,n,key){
+ const x=cart.find(p=>String(p.id)===String(id)&&optionsKey(p.selected_options)===key);
  if(!x)return;
  x.quantity+=n;
- if(x.quantity<1)cart=cart.filter(p=>String(p.id)!==String(id));
+ if(x.quantity<1)cart=cart.filter(p=>!(String(p.id)===String(id)&&optionsKey(p.selected_options)===key));
  saveCart();renderCart();
 }
-function removeFromCart(id){
- cart=cart.filter(x=>String(x.id)!==String(id));
+function removeFromCart(id,key){
+ cart=cart.filter(x=>!(String(x.id)===String(id)&&optionsKey(x.selected_options)===key));
  saveCart();renderCart();
 }
 function openCheckout(){
@@ -300,33 +310,31 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
  const msg=document.getElementById("checkoutMessage");
  const items=getCartProducts();
  if(!items.length){msg.textContent="Your cart is empty.";return}
-
  const customer_name=document.getElementById("customerName").value.trim();
  const phone=document.getElementById("customerPhone").value.trim();
  const city=document.getElementById("customerCity").value.trim();
  const address=document.getElementById("customerAddress").value.trim();
-
  if(!customer_name||!phone||!city||!address){
   msg.textContent="Please complete all delivery details.";return;
  }
-
  const orderItems=items.map(p=>({
-  product_id:p.id,name:p.name,category:p.category,
-  price:Number(p.price),quantity:p.quantity
+  product_id:p.id,
+  name:p.name,
+  category:p.category,
+  price:Number(p.price),
+  quantity:p.quantity,
+  selected_options:p.selected_options||{}
  }));
  const total=items.reduce((s,p)=>s+Number(p.price)*p.quantity,0);
-
  button.disabled=true;
  button.textContent="Placing Order...";
  msg.textContent="Please wait...";
-
  try{
   const {error}=await db.from("orders").insert({
    customer_name,phone,city,address,
    items:orderItems,total,status:"Pending"
   });
   if(error)throw error;
-
   cart=[];
   saveCart();
   document.getElementById("checkoutForm").reset();
@@ -357,7 +365,7 @@ function renderHeroSlider(){
     <p>${formatPrice(p.price)}</p>
     <div class="hero-actions">
      <button onclick="showProduct('${String(p.id).replace(/'/g,"\\'")}')">View Product</button>
-     <button onclick="addToCartById('${String(p.id).replace(/'/g,"\\'")}')">Add to Cart</button>
+     <button onclick="showProduct('${String(p.id).replace(/'/g,"\\'")}')">Choose Options</button>
     </div>
    </div>
   </div>`).join("")+`
@@ -365,10 +373,6 @@ function renderHeroSlider(){
   <button class="hero-arrow hero-next" onclick="moveHero(1)">›</button>
   <div class="hero-dots">${products.slice(0,8).map((p,i)=>`<button class="hero-dot ${i===0?"active":""}" onclick="goHero(${i})"></button>`).join("")}</div>`;
  if(products.length>1)heroTimer=setInterval(()=>moveHero(1),4500);
-}
-function addToCartById(id){
- const p=products.find(x=>String(x.id)===String(id));
- if(p)addToCart(p);
 }
 function goHero(i){
  const slides=heroSlider.querySelectorAll(".hero-slide");
@@ -391,7 +395,6 @@ function makeCategories(){
   render();
  }));
 }
-
 function render(){
  const term=search.value.trim().toLowerCase();
  const list=products.filter(p=>
@@ -408,7 +411,7 @@ function render(){
     <h3>${escapeHTML(p.name)}</h3>
     <p class="price">${formatPrice(p.price)}</p>
     <button class="details" onclick="showProduct('${String(p.id).replace(/'/g,"\\'")}')">View Details</button>
-    <button class="add-cart" onclick="addToCartById('${String(p.id).replace(/'/g,"\\'")}')">Add to Cart</button>
+    <button class="add-cart" onclick="showProduct('${String(p.id).replace(/'/g,"\\'")}')">Choose Options</button>
    </div>
   </article>`).join("");
 }
@@ -416,50 +419,9 @@ function render(){
 function showProduct(id){
  const p=products.find(x=>String(x.id)===String(id));
  if(!p)return;
+ currentProduct=p;
  document.getElementById("detailImg").src=p.image_url||"https://placehold.co/600x400?text=YourChoice";
  document.getElementById("detailCat").textContent=p.category||"";
  document.getElementById("detailName").textContent=p.name||"";
  document.getElementById("detailDesc").textContent=p.description||"";
- document.getElementById("detailPrice").textContent=formatPrice(p.price);
- document.getElementById("detailAddCart").onclick=()=>{
-  addToCart(p);
-  closeDialog("productDialog");
- };
- document.getElementById("productDialog").showModal();
-}
-
-async function loadProducts(){
- grid.innerHTML='<p class="status">Loading products...</p>';
- heroSlider.innerHTML='<div class="hero-empty">Loading your products...</div>';
-
- try{
-  const {data,error}=await db.from("products")
-   .select("id,name,category,price,description,image_url,is_active")
-   .eq("is_active",true)
-   .order("id",{ascending:false});
-
-  if(error)throw error;
-
-  products=data||[];
-  if(!products.length){
-   grid.innerHTML='<p class="empty">No products available yet.</p>';
-   renderHeroSlider();
-   return;
-  }
-  makeCategories();
-  render();
-  renderHeroSlider();
-
- }catch(err){
-  console.error("Products loading error:",err);
-  grid.innerHTML='<p class="empty">Unable to load products: '+escapeHTML(err.message||"Please refresh the page.")+'</p>';
-  heroSlider.innerHTML='<div class="hero-empty">Products could not be loaded.</div>';
- }
-}
-
-search.addEventListener("input",render);
-loadCart();
-loadProducts();
-</script>
-</body>
-</html>
+ document.getElementById("detailPrice").textContent
