@@ -331,7 +331,7 @@ document.getElementById("checkoutForm").addEventListener("submit",async function
   saveCart();
   document.getElementById("checkoutForm").reset();
   closeDialog("checkoutDialog");
-  alert("Your order has been placed successfully!");
+  toast("Your order has been placed successfully!");
  }catch(err){
   console.error("Order error:",err);
   msg.textContent="Order could not be placed: "+(err.message||"Please try again.");
