@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Track Your Order | YourChoice</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ font-family:Arial,sans-serif;
+ background:#f5f5f3;
+ color:#222;
+ min-height:100vh;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ padding:20px;
+}
+.card{
+ width:100%;
+ max-width:480px;
+ background:#fff;
+ border:1px solid #eee;
+ border-radius:18px;
+ padding:32px 25px;
+ box-shadow:0 15px 45px #0000000c;
+}
+.logo{text-align:center;font-size:25px;font-weight:800}
+.logo span{color:#b18a54}
+.line{height:1px;background:#eee;margin:25px 0}
+h1{text-align:center;font-size:25px;margin-bottom:10px}
+.subtitle{text-align:center;color:#777;font-size:14px;line-height:1.6}
+.status{
+ margin:28px 0;
+ padding:20px;
+ border-radius:12px;
+ background:#f8f7f4;
+ text-align:center;
+}
+.status small{color:#888;letter-spacing:1px;text-transform:uppercase}
+.status h2{margin-top:9px;font-size:23px;color:#a17b48}
+.steps{margin:25px 0}
+.step{display:flex;gap:13px;align-items:center;margin:19px 0;color:#999}
+.dot{
+ width:13px;height:13px;border-radius:50%;
+ border:2px solid #ccc;flex-shrink:0;
+}
+.step.done{color:#252525}
+.step.done .dot{background:#b18a54;border-color:#b18a54}
+.step.cancelled{color:#b42318}
+.step.cancelled .dot{background:#b42318;border-color:#b42318}
+.order-id{
+ text-align:center;color:#777;font-size:12px;
+ overflow-wrap:anywhere;line-height:1.7
+}
+.message{text-align:center;color:#777;margin-top:25px;line-height:1.6}
+.retry{
+ display:block;margin:20px auto 0;padding:12px 20px;
+ border:0;border-radius:7px;background:#222;color:#fff;
+ cursor:pointer
+}
+footer{text-align:center;color:#999;font-size:12px;margin-top:25px}
+</style>
+</head>
+<body>
+<div class="card">
+ <div class="logo">Your<span>Choice.</span></div>
+ <div class="line"></div>
+ <h1>Track Your Order</h1>
+ <p class="subtitle">Stay updated with the latest progress of your order.</p>
+
+ <div id="content">
+  <p class="message">Loading your order details...</p>
+ </div>
+
+ <footer>© 2026 YourChoice. All rights reserved.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://mnpdbxuhjubptvnkzvpk.supabase.co";
+const SUPABASE_KEY="sb_publishable_kM-BECM32aAGkbbXt4NQOA_R9pu1qQt";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const content=document.getElementById("content");
+
+function escapeHTML(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+async function loadTracking(){
+ const token=new URLSearchParams(location.search).get("token");
+
+ if(!token || !/^[a-f0-9]{64}$/i.test(token)){
+  content.innerHTML='<p class="message">Invalid tracking link. Please use the original link received after placing your order.</p>';
+  return;
+ }
+
+ try{
+  const {data,error}=await db.rpc("get_order_tracking",{p_token:token});
+  if(error)throw error;
+
+  if(!data){
+   content.innerHTML='<p class="message">We could not find an order for this tracking link. Please check the link and try again.</p>';
+   return;
+  }
+
+  const status=data.status;
+  const stages=["Pending","Confirmed","Shipped","Delivered"];
+  const labels=["Order Placed","Confirmed","Shipped","Delivered"];
+
+  let progress="";
+  if(status==="Cancelled"){
+   progress='<div class="step cancelled"><span class="dot"></span><strong>Order Cancelled</strong></div>';
+  }else{
+   const current=stages.indexOf(status);
+   progress=stages.map((s,i)=>`
+    <div class="step ${i<=current?"done":""}">
+     <span class="dot"></span>
+     <strong>${labels[i]}</strong>
+    </div>
+   `).join("");
+  }
+
+  content.innerHTML=`
+   <div class="status">
+    <small>Current Order Status</small>
+    <h2>${escapeHTML(status)}</h2>
+   </div>
+   <div class="steps">${progress}</div>
+   <p class="order-id">Order ID: ${escapeHTML(data.order_id)}</p>
+   <p class="message">This page shows the latest status available for your order.</p>
+   <button class="retry" onclick="loadTracking()">Refresh Status</button>
+  `;
+ }catch(err){
+  console.error(err);
+  content.innerHTML='<p class="message">Unable to load tracking details. Please refresh and try again.</p><button class="retry" onclick="loadTracking()">Try Again</button>';
+ }
+}
+
+loadTracking();
+</script>
+</body>
+</html>
