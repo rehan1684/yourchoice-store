@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YourChoice | Find What You Love</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;background:#f8f7f4;color:#20201e}
@@ -33,15 +34,18 @@ main{padding:45px 6%}
 .tag{font-size:11px;color:#a17b48;text-transform:uppercase;letter-spacing:1px}
 .info h3{margin:9px 0;font-size:18px}
 .price{font-weight:bold;font-size:17px;margin:10px 0 15px}
-.details{width:100%;padding:11px;background:#242424;color:#fff;border:0;border-radius:3px;cursor:pointer}
+.details{width:100%;padding:11px;background:#242424;color:#fff;border:0;border-radius:3px;cursor:pointer;margin-bottom:8px}
+.order{width:100%;padding:11px;background:#16834a;color:white;border:0;border-radius:3px;cursor:pointer;font-weight:bold}
 footer{background:#20201e;color:white;text-align:center;padding:30px 15px;margin-top:40px}
 footer p{color:#bbb;margin-top:8px;font-size:13px}
 .empty{text-align:center;grid-column:1/-1;padding:40px;color:#777}
+.status{text-align:center;padding:20px;color:#777;grid-column:1/-1}
 dialog{border:0;border-radius:8px;padding:25px;width:min(90%,420px);margin:auto;box-shadow:0 10px 50px #0005}
 dialog::backdrop{background:#0008}
 dialog img{width:100%;height:200px;object-fit:cover;margin-bottom:15px}
 dialog h2{margin:10px 0}
 .close{float:right;border:0;background:none;font-size:22px;cursor:pointer}
+.modal-order{width:100%;margin-top:18px}
 @media(max-width:700px){
 nav{gap:10px}nav a{font-size:12px}
 .hero{padding:40px 6%;flex-direction:column;align-items:flex-start}
@@ -89,13 +93,11 @@ main{padding:32px 4%}
 
  <div class="categories" id="categories">
   <button class="cat active" data-cat="All">All</button>
-  <button class="cat" data-cat="Watches">Watches</button>
-  <button class="cat" data-cat="Mobiles">Mobiles</button>
-  <button class="cat" data-cat="Electronics">Electronics</button>
-  <button class="cat" data-cat="Accessories">Accessories</button>
  </div>
 
- <div class="grid" id="grid"></div>
+ <div class="grid" id="grid">
+  <p class="status">Loading products...</p>
+ </div>
 </main>
 
 <footer id="about">
@@ -105,68 +107,144 @@ main{padding:32px 4%}
 </footer>
 
 <dialog id="productDialog">
- <button class="close" onclick="productDialog.close()">×</button>
+ <button class="close" onclick="document.getElementById('productDialog').close()">×</button>
  <img id="detailImg" src="" alt="Product">
  <p class="tag" id="detailCat"></p>
  <h2 id="detailName"></h2>
  <p id="detailDesc"></p>
  <h3 id="detailPrice" style="margin:15px 0"></h3>
- <button class="btn" onclick="productDialog.close()">Close</button>
+ <button class="order modal-order" id="modalOrder">Order on WhatsApp</button>
+ <button class="btn" style="width:100%;margin-top:8px" onclick="document.getElementById('productDialog').close()">Close</button>
 </dialog>
 
 <script>
-const products=[
- {name:"Classic Luxury Watch",cat:"Watches",price:"Rs. 4,500",desc:"A timeless design for everyday elegance.",img:"https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600"},
- {name:"Modern Wrist Watch",cat:"Watches",price:"Rs. 3,200",desc:"A clean and modern everyday timepiece.",img:"https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=600"},
- {name:"Smart Watch",cat:"Electronics",price:"Rs. 5,999",desc:"A smart companion for your daily routine.",img:"https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=600"},
- {name:"Wireless Headphones",cat:"Electronics",price:"Rs. 3,500",desc:"Enjoy your favorite music in style.",img:"https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600"},
- {name:"Premium Smartphone",cat:"Mobiles",price:"Rs. 45,000",desc:"A modern smartphone for everyday use.",img:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600"},
- {name:"Wireless Earbuds",cat:"Accessories",price:"Rs. 2,800",desc:"Compact wireless audio for life on the move.",img:"https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=600"}
-];
+const SUPABASE_URL = "https://mnpdbxuhjubptvnkzvpk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_kM-BECM32aAGkbbXt4NQOA_R9pu1qQt";
+const WHATSAPP_NUMBER = "923244523042";
 
-let selected="All";
-const grid=document.getElementById("grid");
-const search=document.getElementById("search");
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let products = [];
+let selected = "All";
+
+const grid = document.getElementById("grid");
+const search = document.getElementById("search");
+const categories = document.getElementById("categories");
+
+function escapeHTML(value){
+ return String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function formatPrice(price){
+ return "Rs. " + Number(price || 0).toLocaleString("en-PK");
+}
+
+function orderWhatsApp(product){
+ const message =
+  "Assalam-o-Alaikum! I want to order this product from YourChoice Store.\n\n" +
+  "Product: " + product.name + "\n" +
+  "Category: " + product.category + "\n" +
+  "Price: " + formatPrice(product.price) + "\n\n" +
+  "Please share order details.";
+
+ const url = "https://wa.me/" + WHATSAPP_NUMBER +
+  "?text=" + encodeURIComponent(message);
+
+ window.open(url, "_blank");
+}
+
+function makeCategories(){
+ const cats = [...new Set(products.map(p=>p.category).filter(Boolean))];
+
+ categories.innerHTML =
+  '<button class="cat active" data-cat="All">All</button>' +
+  cats.map(cat =>
+   '<button class="cat" data-cat="' + escapeHTML(cat) + '">' +
+   escapeHTML(cat) + '</button>'
+  ).join("");
+
+ categories.querySelectorAll(".cat").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+   categories.querySelector(".cat.active")?.classList.remove("active");
+   btn.classList.add("active");
+   selected = btn.dataset.cat;
+   render();
+  });
+ });
+}
 
 function render(){
- const term=search.value.toLowerCase();
- const list=products.filter(p=>
-  (selected==="All"||p.cat===selected)&&
-  (p.name.toLowerCase().includes(term)||p.cat.toLowerCase().includes(term))
+ const term = search.value.trim().toLowerCase();
+
+ const list = products.filter(p=>
+  (selected === "All" || p.category === selected) &&
+  ((p.name || "").toLowerCase().includes(term) ||
+   (p.category || "").toLowerCase().includes(term))
  );
- grid.innerHTML=list.length?list.map((p,i)=>`
-  <article class="card">
-   <img src="${p.img}" alt="${p.name}" loading="lazy">
-   <div class="info">
-    <p class="tag">${p.cat}</p>
-    <h3>${p.name}</h3>
-    <p class="price">${p.price}</p>
-    <button class="details" onclick="showProduct(${products.indexOf(p)})">View Details</button>
-   </div>
-  </article>`).join(""):'<p class="empty">No products found.</p>';
+
+ if(!list.length){
+  grid.innerHTML = '<p class="empty">No products found.</p>';
+  return;
+ }
+
+ grid.innerHTML = list.map((p)=>{
+  const i = products.indexOf(p);
+  const image = escapeHTML(p.image_url || "https://placehold.co/600x400?text=YourChoice");
+
+  return `
+   <article class="card">
+    <img src="${image}" alt="${escapeHTML(p.name)}" loading="lazy">
+    <div class="info">
+     <p class="tag">${escapeHTML(p.category)}</p>
+     <h3>${escapeHTML(p.name)}</h3>
+     <p class="price">${formatPrice(p.price)}</p>
+     <button class="details" onclick="showProduct(${i})">View Details</button>
+     <button class="order" onclick="orderWhatsApp(products[${i}])">Order on WhatsApp</button>
+    </div>
+   </article>`;
+ }).join("");
 }
 
 function showProduct(i){
- const p=products[i];
- document.getElementById("detailImg").src=p.img;
- document.getElementById("detailCat").textContent=p.cat;
- document.getElementById("detailName").textContent=p.name;
- document.getElementById("detailDesc").textContent=p.desc;
- document.getElementById("detailPrice").textContent=p.price;
+ const p = products[i];
+
+ document.getElementById("detailImg").src =
+  p.image_url || "https://placehold.co/600x400?text=YourChoice";
+ document.getElementById("detailCat").textContent = p.category || "";
+ document.getElementById("detailName").textContent = p.name || "";
+ document.getElementById("detailDesc").textContent = p.description || "";
+ document.getElementById("detailPrice").textContent = formatPrice(p.price);
+
+ document.getElementById("modalOrder").onclick = ()=>orderWhatsApp(p);
+
  document.getElementById("productDialog").showModal();
 }
 
-document.querySelectorAll(".cat").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  document.querySelector(".cat.active").classList.remove("active");
-  btn.classList.add("active");
-  selected=btn.dataset.cat;
-  render();
- });
-});
+async function loadProducts(){
+ grid.innerHTML = '<p class="status">Loading products...</p>';
+
+ const {data,error} = await db
+  .from("products")
+  .select("id,name,category,price,description,image_url,is_active")
+  .eq("is_active",true)
+  .order("id",{ascending:false});
+
+ if(error){
+  grid.innerHTML = '<p class="empty">Unable to load products. Please try again later.</p>';
+  console.error("Supabase error:",error);
+  return;
+ }
+
+ products = data || [];
+ makeCategories();
+ render();
+}
+
 search.addEventListener("input",render);
-render();
+
+loadProducts();
 </script>
 </body>
-   </html>
-   
+</html>
